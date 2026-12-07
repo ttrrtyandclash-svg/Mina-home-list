@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مستلزمات البيت</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f6f4ef;--card:#fff;--text:#1d2420;--muted:#6b746e;--line:#e3e0d8;--green:#2f8a57;--amber:#c98512;--red:#c8402f;--accent:#1f5f4a;--chip:#ece9e0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#151a17;--card:#1f2622;--text:#eef1ee;--muted:#9aa49d;--line:#2f3833;--green:#5fc088;--amber:#e3a944;--red:#f07463;--accent:#5fc088;--chip:#2a322d}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#151a17;--card:#1f2622;--text:#eef1ee;--muted:#9aa49d;--line:#2f3833;--green:#5fc088;--amber:#e3a944;--red:#f07463;--accent:#5fc088;--chip:#2a322d}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic",system-ui,sans-serif;line-height:1.5}
+main{max-width:640px;margin:0 auto;padding:18px 14px 60px}
+h1{font-size:24px;margin:6px 0 2px}
+.sub{color:var(--muted);font-size:14px;margin:0 0 16px}
+.add{display:flex;gap:8px;margin-bottom:8px}
+input{flex:1;min-width:0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);font:inherit}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px}
+.go{background:var(--accent);color:var(--bg);padding:0 18px;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px}
+.chip{background:var(--chip);color:var(--text);padding:6px 11px;font-size:13px;border-radius:999px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tab{flex:1;padding:10px 6px;background:var(--chip);color:var(--text);font-weight:600;font-size:14px}
+.tab.on{background:var(--accent);color:var(--bg)}
+.item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.name{font-weight:700;font-size:17px}
+.del{background:none;color:var(--muted);font-size:20px;padding:0 6px}
+.st{display:flex;gap:6px}
+.st button{flex:1;padding:9px 4px;font-size:14px;background:var(--chip);color:var(--text);border:2px solid transparent}
+.st .ok.on{border-color:var(--green);color:var(--green);font-weight:700}
+.st .low.on{border-color:var(--amber);color:var(--amber);font-weight:700}
+.st .out.on{border-color:var(--red);color:var(--red);font-weight:700}
+.meta{font-size:12px;color:var(--muted);margin-top:8px}
+.empty,.msg{text-align:center;color:var(--muted);padding:26px 10px}
+.msg.err{color:var(--red)}
+.badge{display:inline-block;min-width:20px;padding:0 6px;margin-inline-start:4px;border-radius:999px;background:rgba(127,127,127,.25);font-size:12px}
+</style>
+</head>
+<body>
+<main>
+  <h1>🏠 مستلزمات البيت</h1>
+  <p class="sub">أي حد في البيت يضيف حاجة أو يقول إنها خلصت، والباقي يشوف النقص فوراً.</p>
+  <div class="add">
+    <input id="newName" placeholder="اسم الحاجة (مثلاً: زيت)" maxlength="40" autocomplete="off">
+    <button class="go" id="addBtn">إضافة</button>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="tabs">
+    <button class="tab on" data-f="need">ناقص <span class="badge" id="nNeed">0</span></button>
+    <button class="tab" data-f="all">الكل <span class="badge" id="nAll">0</span></button>
+  </div>
+  <div id="msg" class="msg">جاري التحميل…</div>
+  <div id="list"></div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* ===== الصق إعدادات Firebase بتاعتك هنا بدل القيم دي ===== */
+var firebaseConfig = {
+  apiKey: "AIzaSyDlJ3l0Ly-2TSPVbfntoFdigpsNzdn-70k",
+  authDomain: "minahome-store.firebaseapp.com",
+  projectId: "minahome-store",
+  storageBucket: "minahome-store.firebasestorage.app",
+  messagingSenderId: "857253233854",
+  appId: "1:857253233854:web:cd4f0be72e1118502c8aef"
+};
+/* ======================================================== */
+</script>
+<script>
+(function(){
+  var SUG=["زيت","سكر","أرز","مكرونة","شاي","ملح","صابون","منظف","مناديل","بيض","لبن","عيش"];
+  var items={}, filter="need", col=null, ready=false;
+  var $=function(id){return document.getElementById(id)};
+  var LABEL={ok:"متوفر",low:"قرب يخلص",out:"خلص"};
+
+  function sorted(){
+    var rank={out:0,low:1,ok:2};
+    return Object.keys(items).map(function(k){return items[k]}).sort(function(a,b){
+      return rank[a.status]-rank[b.status]||String(a.name).localeCompare(String(b.name),"ar");
+    });
+  }
+  function render(){
+    var all=sorted(), need=all.filter(function(i){return i.status!=="ok"});
+    $("nAll").textContent=all.length; $("nNeed").textContent=need.length;
+    var show=filter==="need"?need:all, list=$("list");
+    list.textContent="";
+    if(ready){
+      if(!show.length){
+        $("msg").className="msg";
+        $("msg").textContent=filter==="need"?(all.length?"مفيش نقص دلوقتي ✅":"ضيف أول حاجة من فوق"):"القائمة فاضية";
+        $("msg").style.display="";
+      } else $("msg").style.display="none";
+    }
+    show.forEach(function(it){
+      var d=document.createElement("div"); d.className="item";
+      var top=document.createElement("div"); top.className="top";
+      var n=document.createElement("div"); n.className="name"; n.textContent=it.name;
+      var x=document.createElement("button"); x.className="del"; x.textContent="×"; x.title="حذف";
+      x.onclick=function(){ if(x.dataset.sure){remove(it.id)} else {x.dataset.sure=1;x.textContent="تأكيد؟";setTimeout(function(){x.dataset.sure="";x.textContent="×"},2500)} };
+      top.appendChild(n); top.appendChild(x); d.appendChild(top);
+      var st=document.createElement("div"); st.className="st";
+      ["ok","low","out"].forEach(function(s){
+        var b=document.createElement("button"); b.className=s+(it.status===s?" on":""); b.textContent=LABEL[s];
+        b.onclick=function(){ if(it.status!==s) setStatus(it.id,s) };
+        st.appendChild(b);
+      });
+      d.appendChild(st);
+      if(it.updatedAt){
+        var m=document.createElement("div"); m.className="meta";
+        try{m.textContent="آخر تحديث: "+new Date(it.updatedAt).toLocaleString("ar-EG",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}catch(e){}
+        d.appendChild(m);
+      }
+      list.appendChild(d);
+    });
+    // chips: suggestions not already added
+    var have={}; all.forEach(function(i){have[i.name]=1});
+    var c=$("chips"); c.textContent="";
+    SUG.filter(function(s){return !have[s]}).slice(0,8).forEach(function(s){
+      var b=document.createElement("button"); b.className="chip"; b.textContent="+ "+s;
+      b.onclick=function(){add(s)}; c.appendChild(b);
+    });
+  }
+  function fail(e){ $("msg").className="msg err"; $("msg").style.display=""; $("msg").textContent="مش قادر أحفظ/أقرا البيانات. راجع إعدادات Firebase وقواعد Firestore."; try{console.error(e)}catch(_){} }
+  function add(name){
+    name=(name||"").trim(); if(!name||!col) return;
+    for(var k in items){ if(items[k].name===name){ setStatus(k,"out"); return; } }
+    var id=Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+    col.doc(id).set({name:name,status:"out",updatedAt:Date.now()}).catch(fail);
+  }
+  function setStatus(id,s){ col&&col.doc(id).update({status:s,updatedAt:Date.now()}).catch(fail); }
+  function remove(id){ col&&col.doc(id).delete().catch(fail); }
+
+  $("addBtn").onclick=function(){ var v=$("newName").value; $("newName").value=""; add(v); };
+  $("newName").addEventListener("keydown",function(e){ if(e.key==="Enter"){ $("addBtn").click(); } });
+  document.querySelectorAll(".tab").forEach(function(t){
+    t.onclick=function(){ filter=t.dataset.f; document.querySelectorAll(".tab").forEach(function(o){o.classList.toggle("on",o===t)}); render(); };
+  });
+  render();
+
+  var timer=setTimeout(function(){ if(!ready){ $("msg").textContent="التحميل بطيء… تأكد من الاتصال."; } },10000);
+  if(!firebaseConfig.projectId||firebaseConfig.projectId.indexOf("ضع")===0){
+    clearTimeout(timer); $("msg").className="msg err"; $("msg").textContent="لسه محتاج تلزق إعدادات Firebase في الملف (أول السكريبت)."; return;
+  }
+  try{
+    firebase.initializeApp(firebaseConfig);
+    col=firebase.firestore().collection("items");
+    col.onSnapshot(function(snap){
+      clearTimeout(timer); ready=true; items={};
+      snap.forEach(function(d){ var v=d.data(); if(v&&v.name) items[d.id]=Object.assign({id:d.id},v); });
+      render();
+    },function(e){ clearTimeout(timer); fail(e); });
+  }catch(e){ clearTimeout(timer); fail(e); }
+})();
+</script>
+</body>
+</html>
